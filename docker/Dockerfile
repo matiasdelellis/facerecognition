@@ -48,39 +48,25 @@ RUN mkdir -p /app && \
 ##
 FROM nextcloud:${NEXTCLOUD_VERSION}-apache
 
-# Same pdlib package used by the CI of the project. It bundles dlib, so
-# compiling it takes a while (and quite a lot of RAM).
-ARG PDLIB_URL=https://services.delellis.com.ar/data/facerecognition/pdlib-1.1.0.tgz
+# PIE, the installer of PHP extensions.
+COPY --from=ghcr.io/php/pie:bin /pie /usr/local/bin/pie
 
-ARG PDLIB_BUILD_DEPS="build-essential libbz2-dev liblapack-dev libopenblas-dev libpng-dev"
+ARG PDLIB_VERSION=^1.3
 
+# pdlib is compiled against the dlib package of Debian, with a single job, as each
+# compiler process needs a lot of RAM. libopenblas0 replaces the slower reference
+# BLAS library that dlib would use otherwise.
 RUN set -eux; \
     apt-get update; \
-    # Runtime libraries of pdlib, installed as manual so that they survive the
-    # cleanup of the build dependencies below.
     apt-get install -y --no-install-recommends \
+        libbz2-dev \
+        libdlib-dev \
         libopenblas0 \
-        liblapack3; \
-    apt-get install -y --no-install-recommends $PDLIB_BUILD_DEPS; \
-    docker-php-ext-install -j"$(nproc)" bz2; \
-    \
-    # Note that pdlib is built in tree, and not with `pecl install`: the out of
-    # tree build of pecl fails, as libtool can not create the objects of the
-    # bundled dlib (dlib/dlib/all/source.loT: No such file or directory).
-    mkdir -p /usr/src/pdlib; \
-    curl -fsSL "$PDLIB_URL" -o /tmp/pdlib.tgz; \
-    tar -xzf /tmp/pdlib.tgz -C /usr/src/pdlib --strip-components=1 --exclude=package.xml; \
-    cd /usr/src/pdlib; \
-    phpize; \
-    ./configure; \
-    make -j"$(nproc)"; \
-    make install; \
-    cd /; \
-    rm -rf /usr/src/pdlib /tmp/pdlib.tgz; \
-    docker-php-ext-enable pdlib; \
-    \
-    apt-get purge -y --auto-remove $PDLIB_BUILD_DEPS; \
+        unzip; \
     rm -rf /var/lib/apt/lists/*; \
+    \
+    docker-php-ext-install bz2; \
+    pie install -j1 "goodspb/pdlib:${PDLIB_VERSION}"; \
     \
     php -r 'exit(extension_loaded("pdlib") && extension_loaded("bz2") ? 0 : 1);'; \
     php --ri pdlib

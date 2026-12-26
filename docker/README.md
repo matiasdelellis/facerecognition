@@ -17,10 +17,9 @@ From the root of the repository:
 docker compose -f docker/compose.yaml up -d --build
 ```
 
-The first build takes a while (~10 minutes), as `pdlib` bundles dlib and has to
-be compiled. The first start also downloads the model (~100MB), so give it a
-couple of minutes before the instance is usable. You can follow the progress
-with:
+The first build takes a few minutes, as `pdlib` has to be compiled. The first
+start also downloads the model (~100MB), so give it a couple of minutes before
+the instance is usable. You can follow the progress with:
 
 ```bash
 docker compose -f docker/compose.yaml logs -f app
@@ -103,10 +102,6 @@ Note that the memory limit of PHP inside the container is 2GB
 (`PHP_MEMORY_LIMIT` in the `Dockerfile`), so if you assign more memory to the
 app you have to raise it too.
 
-Also note that pdlib is built with `-march=native`, so the resulting image is
-tuned for the CPU that built it, and is not meant to be pushed to a registry
-and used on other machines.
-
 ## Rebuilding after a change
 
 The app is baked into the image, so after changing the sources just rebuild and
@@ -135,8 +130,8 @@ run `make` on the host at least once.
  * `docker/Dockerfile`
    * builds the assets (webpack, handlebars templates and the vendored
      javascript) in a `node` stage,
-   * installs the `bz2` extension and compiles `pdlib` from the same package
-     used by the CI of the project, and asserts that both are loaded,
+   * installs the `bz2` extension, and `pdlib` with [PIE](https://github.com/php/pie)
+     using the dlib package of Debian, and asserts that both are loaded,
    * copies the app to `/usr/src/nextcloud/custom_apps/facerecognition`, from
      where the entrypoint of the Nextcloud image installs it.
  * `docker/hooks/post-installation/10-facerecognition.sh` runs
